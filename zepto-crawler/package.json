@@ -1,0 +1,15 @@
+{
+  "name": "zepto-crawler",
+  "private": true,
+  "type": "module",
+  "description": "Zepto search crawler: calls Zepto's own APIs directly; a person supplies the browser session",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "locate": "node src/cli.js locate",
+    "crawl": "node src/cli.js crawl",
+    "csv": "node src/cli.js csv"
+  },
+  "dependencies": {}
+}
