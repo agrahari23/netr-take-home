@@ -7,3 +7,4 @@ requests
 langchain 
 langchain-groq
 python-dotenv
+pytest
