@@ -11,8 +11,10 @@ METRIC_DEFINITION = ("Share of the slots in positions 1-8 held by the brand, ave
 # ---------------------------------------------------------------- stock outages
 # A product at a store is "out" on a day only if EVERY sighting that day said out of stock.
 # An outage = >= OUTAGE_MIN_DAYS consecutive out days AND >= OUTAGE_MIN_SIGHTINGS out sightings.
-# First version: 3 days (single-day OOS is ~8% noise); 4 sightings removes the once-a-day noise case.
-OUTAGE_MIN_DAYS = 3
+# Agreed rule: missing a real outage for a day costs more than one extra false alarm, so we take
+# the faster rule (P001 flagged on its 2nd day) at ~0.16 false outages per 14-day crawl vs ~0.12.
+# Numbers: scripts/outage_sim.py (README, "Outage rule").
+OUTAGE_MIN_DAYS = 2
 OUTAGE_MIN_SIGHTINGS = 4        # chance from 8% noise ~ 0.08^4 = 4e-5 per window
 
 # ---------------------------------------------------------------- change detection ("since when")
