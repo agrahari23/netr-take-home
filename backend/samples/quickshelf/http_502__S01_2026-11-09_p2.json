@@ -1,0 +1,17 @@
+{
+  "request": {
+    "path": "/v1/search",
+    "store": "S01",
+    "keyword": "dark chocolate",
+    "day": "2026-11-09",
+    "page": 2
+  },
+  "attempt": 1,
+  "http_status": 502,
+  "outcome": "http_5xx",
+  "elapsed_ms": 4,
+  "fetched_at": "2026-11-28T05:28:04+00:00",
+  "body": {
+    "error": "upstream_unavailable"
+  }
+}

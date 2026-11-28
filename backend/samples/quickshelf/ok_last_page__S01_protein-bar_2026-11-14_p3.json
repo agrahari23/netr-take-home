@@ -1,0 +1,64 @@
+{
+  "request": {
+    "path": "/v1/search",
+    "store": "S01",
+    "keyword": "protein bar",
+    "day": "2026-11-14",
+    "page": 3
+  },
+  "attempt": 1,
+  "http_status": 200,
+  "outcome": "ok",
+  "elapsed_ms": 5,
+  "fetched_at": "2026-11-28T05:22:38+00:00",
+  "body": {
+    "store_id": "S01",
+    "keyword": "protein bar",
+    "day": "2026-11-14",
+    "page": 3,
+    "total": 20,
+    "has_next": false,
+    "results": [
+      {
+        "position": 17,
+        "product_id": "P019",
+        "title": "FitFolk Chocolate Protein Bar Regular",
+        "brand": "FitFolk",
+        "price": 95,
+        "mrp": 95,
+        "in_stock": true,
+        "sponsored": false
+      },
+      {
+        "position": 18,
+        "product_id": "P003",
+        "title": "Peakfuel Coffee Protein Bar Large",
+        "brand": "Peakfuel",
+        "price": 100,
+        "mrp": 100,
+        "in_stock": true,
+        "sponsored": false
+      },
+      {
+        "position": 19,
+        "product_id": "P017",
+        "title": "Cocobloom Unsweetened Protein Bar Large",
+        "brand": "Cocobloom",
+        "price": 95,
+        "mrp": 95,
+        "in_stock": true,
+        "sponsored": false
+      },
+      {
+        "position": 20,
+        "product_id": "P018",
+        "title": "FitFolk Honey Protein Bar Small",
+        "brand": "FitFolk",
+        "price": 80,
+        "mrp": 80,
+        "in_stock": false,
+        "sponsored": false
+      }
+    ]
+  }
+}

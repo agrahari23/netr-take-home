@@ -1,0 +1,22 @@
+{
+  "request": {
+    "path": "/v1/search",
+    "store": "S10",
+    "keyword": "matcha powder",
+    "day": "2026-11-14",
+    "page": 1
+  },
+  "attempt": 1,
+  "http_status": 200,
+  "outcome": "soft_empty",
+  "elapsed_ms": 2,
+  "fetched_at": "2026-11-28T05:21:45+00:00",
+  "body": {
+    "store_id": "S10",
+    "keyword": "matcha powder",
+    "day": "2026-11-14",
+    "page": 1,
+    "has_next": false,
+    "results": []
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "request": {
+    "path": "/v1/search",
+    "store": "S08",
+    "keyword": "matcha powder",
+    "day": "2026-11-01",
+    "page": 1
+  },
+  "attempt": 1,
+  "http_status": 200,
+  "outcome": "empty",
+  "elapsed_ms": 4,
+  "fetched_at": "2026-11-28T05:26:10+00:00",
+  "body": {
+    "store_id": "S08",
+    "keyword": "matcha powder",
+    "day": "2026-11-01",
+    "page": 1,
+    "total": 0,
+    "has_next": false,
+    "results": []
+  }
+}

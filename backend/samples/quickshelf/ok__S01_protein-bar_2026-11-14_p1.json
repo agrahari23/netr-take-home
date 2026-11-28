@@ -1,0 +1,104 @@
+{
+  "request": {
+    "path": "/v1/search",
+    "store": "S01",
+    "keyword": "protein bar",
+    "day": "2026-11-14",
+    "page": 1
+  },
+  "attempt": 1,
+  "http_status": 200,
+  "outcome": "ok",
+  "elapsed_ms": 5,
+  "fetched_at": "2026-11-28T05:21:50+00:00",
+  "body": {
+    "store_id": "S01",
+    "keyword": "protein bar",
+    "day": "2026-11-14",
+    "page": 1,
+    "total": 20,
+    "has_next": true,
+    "results": [
+      {
+        "position": 1,
+        "product_id": "P006",
+        "title": "Brawn Unsweetened Protein Bar Regular",
+        "brand": "Brawn",
+        "price": 70,
+        "mrp": 70,
+        "in_stock": true,
+        "sponsored": true
+      },
+      {
+        "position": 2,
+        "product_id": "P010",
+        "title": "Nutrova Classic Protein Bar Regular",
+        "brand": "Nutrova",
+        "price": 100,
+        "mrp": 100,
+        "in_stock": true,
+        "sponsored": false
+      },
+      {
+        "position": 3,
+        "product_id": "P007",
+        "title": "Brawn Berry Protein Bar Large",
+        "brand": "Brawn",
+        "price": 72,
+        "mrp": 85,
+        "in_stock": true,
+        "sponsored": false
+      },
+      {
+        "position": 4,
+        "product_id": "P013",
+        "title": "Grainly Unsweetened Protein Bar Regular",
+        "brand": "Grainly",
+        "price": 59,
+        "mrp": 70,
+        "in_stock": true,
+        "sponsored": false
+      },
+      {
+        "position": 5,
+        "product_id": "P005",
+        "title": "Brawn Honey Protein Bar Small",
+        "brand": "Brawn",
+        "price": 115,
+        "mrp": 115,
+        "in_stock": true,
+        "sponsored": true
+      },
+      {
+        "position": 6,
+        "product_id": "P001",
+        "title": "Peakfuel Chocolate Protein Bar Small",
+        "brand": "Peakfuel",
+        "price": 72,
+        "mrp": 85,
+        "in_stock": true,
+        "sponsored": false
+      },
+      {
+        "position": 7,
+        "product_id": "P009",
+        "title": "Nutrova Berry Protein Bar Small",
+        "brand": "Nutrova",
+        "price": 75,
+        "mrp": 75,
+        "in_stock": true,
+        "sponsored": false
+      },
+      {
+        "position": 8,
+        "product_id": "P008",
+        "title": "Brawn Chocolate Protein Bar Family",
+        "brand": "Brawn",
+        "price": 60,
+        "mrp": 60,
+        "in_stock": true,
+        "sponsored": false
+      }
+    ]
+  }
+}
