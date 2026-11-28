@@ -3,6 +3,7 @@ from app.metrics_service import dtos as D
 from app.metrics_service import repos as R
 from app.config.thresholds import METRIC_DEFINITION, METRIC_NAME
 from app.metrics_service.services.common import BRAND
+from app.metrics_service.services.data_notes import data_notes
 
 
 def meta() -> D.MetaOut:
@@ -16,12 +17,13 @@ def meta() -> D.MetaOut:
 
 def quality() -> D.QualityOut:
     run = R.latest_check_run()
-    cov = [D.DayCoverage(**r) for r in R.coverage_by_day()]
-    if not run:
-        return D.QualityOut(check_run_id=None, checked_at=None, verdict=None, checks=[], coverage_by_day=cov)
-    return D.QualityOut(check_run_id=run["check_run_id"], checked_at=run["finished_at"], verdict=run["verdict"],
-                        checks=[D.CheckItem(**c) for c in R.check_results(run["check_run_id"])],
-                        coverage_by_day=cov)
+    verdict = run["verdict"] if run else None
+    stores_total = len(R.stores())
+    return D.QualityOut(
+        notes=data_notes(verdict, stores_total), stores_total=stores_total,
+        check_run_id=run["check_run_id"] if run else None, checked_at=run["finished_at"] if run else None,
+        verdict=verdict, checks=[D.CheckItem(**c) for c in R.check_results(run["check_run_id"])] if run else [],
+        coverage_by_day=[D.DayCoverage(**r) for r in R.coverage_by_day()])
 
 
 def serp(store_id: str, keyword: str, day: str) -> D.SerpOut:

@@ -287,16 +287,52 @@ def test_competitors_protein_bar(api):
     assert sum(b["current"]["total"] for b in c["brands"]) == pytest.approx(1.0)
 
 
-def test_summary_headline_uses_latest_day_vs_prior_days(api):
+def test_summary_big_move_without_history_is_watch_not_a_trend(api):
+    """2 days of data: day 2 is 13 pts below day 1, but a sustained change needs >= 3 days before it
+    (change_point min_before). So no loss is claimed; the headline reports the move as 'watch'."""
     s = get(api, "/api/summary")
-    # Latest day = day 2: total 0.1477 (see test_overall_share_day2). Baseline = the 7 days before;
-    # only day 1 exists -> 0.275. Delta = 0.1477 - 0.275 = -0.1273 -> "-13 pts".
+    # Latest day = day 2: total 0.1477 (see test_overall_share_day2). No sustained drop -> baseline is
+    # the prior days available: only day 1 -> 0.275. Delta = 0.1477 - 0.275 = -0.1273 -> "-13 pts".
     assert s["day"] == D2
     assert s["yesterday"]["total"] == pytest.approx(0.1477)
     assert s["baseline"]["total"] == pytest.approx(0.275)
     assert s["delta"]["total"] == pytest.approx(-0.1273)
-    assert s["headline"].startswith("Peakfuel held 15% of first-screen slots (top 8) on Nov 2 (-13 pts vs the prior 7 days).")
+    assert s["baseline_label"] == "the prior day (Nov 1)"
+    assert s["headline_kind"] == "watch"
+    assert s["headline"] == ("Peakfuel held 15% of first-screen slots (top 8) on Nov 2, -13 pts vs the prior day (Nov 1). "
+                             "Not a sustained change yet.")
     assert s["data_verdict"] == "trusted_with_gaps"
+    assert get(api, "/api/losses")["losses"] == []
+
+
+def test_no_results_pair_is_not_counted_as_stable(api):
+    """4 keyword x city pairs. oats x Pune returned total=0 every day (H, P): that's 'no results', not 'stable'.
+    The other 3 (protein bar x Bengaluru, protein bar x Pune, oats x Bengaluru) have results and, with only
+    2 days, no sustained drop -> 3 stable."""
+    lo = get(api, "/api/losses")
+    assert lo["no_results_pairs"] == [{"keyword": "oats", "city": "Pune"}]
+    assert lo["stable_pairs"] == 3
+
+
+def test_data_notes_are_plain_words(api):
+    q = get(api, "/api/quality")
+    # Canonical stores: S1, S2, S4 (S3 is a duplicate of S1) -> 3.
+    assert q["stores_total"] == 3
+    notes = [(n["kind"], n["text"]) for n in q["notes"]]
+    assert notes == [
+        # Day 1: F (S2 oats) was rejected -> 1 store, 1 search not measured.
+        ("missing", "Nov 1: at 1 of 3 stores, 1 search wasn't measured. It's left out of every number, not counted as zero."),
+        # Day 2: J (S2 protein bar) is page-1 only.
+        ("partial", "Nov 2: at 1 of 3 stores only the top 8 were collected. Doesn't affect any number here "
+                    "(every number uses the top 8)."),
+        ("duplicate", "Alpha Annex (S3) shows exactly the same results as Alpha (S1), so it's the same store: counted once."),
+        ("not_available", "Not available from the platform: units in stock (only in/out), sales and ad spend."),
+    ]
+    assert [n["short"] for n in q["notes"] if n["short"]] == [
+        "Nov 1: 1 search not measured at 1 of 3 stores", "Nov 2: top 8 only at 1 of 3 stores"]
+    for _, text in notes:                     # no log-speak on the page
+        for raw in ("store=", "http_", "5xx", "day=20"):
+            assert raw not in text
 
 
 # ======================================================================= validation

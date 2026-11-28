@@ -44,7 +44,16 @@ class DayCoverage(BaseModel):
     pending: int = 0
 
 
+class DataNote(BaseModel):
+    kind: Literal["partial", "missing", "duplicate", "not_available", "untrusted"]
+    day: Optional[str] = None
+    text: str = Field(description="one plain-words line for the brand manager")
+    short: Optional[str] = Field(None, description="a few words for the trust strip, e.g. 'Nov 9: top 8 only at 5 of 11 stores'")
+
+
 class QualityOut(BaseModel):
+    notes: List[DataNote] = Field(description="plain-words summary for the page; raw check output is in `checks`")
+    stores_total: int = Field(description="canonical stores (duplicates counted once)")
     check_run_id: Optional[int]
     checked_at: Optional[str]
     verdict: Optional[Literal["trusted", "trusted_with_gaps", "untrusted"]]

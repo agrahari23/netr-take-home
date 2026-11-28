@@ -2,21 +2,22 @@
 
     cd backend && uvicorn app.main:app --reload --port 8000      # docs at http://127.0.0.1:8000/docs
 """
-import os
-
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config.db import init_db
+from app.config.settings import CORS_HEADERS, CORS_MAX_AGE, CORS_METHODS, cors_origins
 from app.metrics_service.controllers import router as metrics_router
 
 app = FastAPI(title="Peakfuel shelf monitor", version="1.0")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(","),
-    allow_methods=["GET", "POST"],
-    allow_headers=["*"],
+    allow_origins=cors_origins(),
+    allow_methods=CORS_METHODS,
+    allow_headers=CORS_HEADERS,
+    allow_credentials=False,   # no cookies/auth: the API is read-only data
+    max_age=CORS_MAX_AGE,
 )
 
 

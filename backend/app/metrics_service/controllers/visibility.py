@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Query
 from app.metrics_service import dtos as D
 from app.metrics_service import repos as R
 from app.metrics_service import services as S
-from app.metrics_service.controllers.deps import DAY, resolve_windows, scope, window_params
+from app.metrics_service.controllers.deps import DAY, Ref, resolve_windows, scope, window_params
 
 router = APIRouter()
 
@@ -33,3 +33,9 @@ def get_competitors(sc=Depends(scope), w=Depends(window_params)):
     ref, f = sc
     cur, base = resolve_windows(ref, *w)
     return S.competitors(f, cur, base)
+
+
+@router.get("/losses", response_model=D.LossesOut,
+            summary="Where we lost ground: sustained drops per keyword x city, with gainer, stock and store detail")
+def get_losses(brand: str = Query(S.BRAND), ref: Ref = Depends(Ref)):
+    return S.losses(ref.brand(brand))
