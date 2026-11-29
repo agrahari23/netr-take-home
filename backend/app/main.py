@@ -5,6 +5,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.ask_service.controllers import router as ask_router
 from app.config.db import init_db
 from app.config.settings import CORS_HEADERS, CORS_MAX_AGE, CORS_METHODS, cors_origins
 from app.metrics_service.controllers import router as metrics_router
@@ -16,7 +17,7 @@ app.add_middleware(
     allow_origins=cors_origins(),
     allow_methods=CORS_METHODS,
     allow_headers=CORS_HEADERS,
-    allow_credentials=False,   # no cookies/auth: the API is read-only data
+    allow_credentials=False,   # no cookies/auth: nothing here can change the data
     max_age=CORS_MAX_AGE,
 )
 
@@ -32,3 +33,4 @@ def health():
 
 
 app.include_router(metrics_router)
+app.include_router(ask_router)
