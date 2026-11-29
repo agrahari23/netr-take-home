@@ -14,4 +14,6 @@ class Evidence(BaseModel):
     columns: List[str] = []
     rows: List[List[Cell]] = []
     notes: List[str] = Field(default=[], description="caveats: what wasn't measured, duplicates, truncation")
+    must_say: List[str] = Field(default=[], exclude=True, description=(
+        "notes the answer must include, added by our code if the model leaves them out (they're in `notes` too)"))
     sql: Optional[str] = Field(None, description="the generated query, when the SQL tool was used")

@@ -105,17 +105,19 @@ def window_label(w: MD.Window) -> str:
 
 
 def gap_notes(start: str, end: str, below_first_screen: bool = False) -> List[str]:
-    """What wasn't (fully) measured between these days, in the same words as the page.
+    """What wasn't (fully) measured between these days.
 
-    The page says a partial search 'doesn't affect any number', which is true for shares (top 8 only).
-    Tools that also read positions 9+ pass below_first_screen=True, because there it isn't true."""
+    A partial search (top 8 only) doesn't change a share. Tools that also read positions 9+ pass
+    below_first_screen=True, because it can change their results."""
     out = []
     for n in S.quality().notes:
         if n.kind not in ("missing", "partial") or not start <= n.day <= end:
             continue
         if n.kind == "partial" and below_first_screen:
-            out.append("%s. Positions 9 and below weren't collected there, so counts that include them are too low."
-                       % n.short)
+            out.append("%s. Positions 9 and below weren't collected there, so results that use them could be wrong, "
+                       "and counts that include them are too low." % n.short)
+        elif n.kind == "partial":
+            out.append("%s. This doesn't affect shares, which only use the top 8." % n.short)
         else:
             out.append(n.text)
     return out

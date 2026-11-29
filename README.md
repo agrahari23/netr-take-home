@@ -1,7 +1,6 @@
 # Netr take-home: Peakfuel shelf monitor
 
-> Still to come: the main choices across the whole project, what was left out, the full scaling plan, and where I
-> disagreed with the AI.
+
 
 ## What's here
 
@@ -89,22 +88,23 @@ source venv/bin/activate
 python quickshelf_mock.py       # http://127.0.0.1:8765
 ```
 
-**Step 4. Crawl,** in a second terminal. In my test, the full crawl took about 12 minutes
-and the retry about 1 more.
+**Step 4. Crawl,** in a second terminal. A full crawl takes about 13 minutes.
 
 ```bash
 cd backend
 source venv/bin/activate
 python -m app.crawl_service.crawler
-python -m app.crawl_service.crawler --retry-failed
 ```
 
-- **To test stopping and restarting:** stop the first command at any point (Ctrl+C, or `kill -9`), then run it again.
-  It continues where it stopped, and no page is stored twice. Once it's finished, running it again fetches no search
-  pages.
-- **Why there's a second command:** the mock fails at random, so now and then a page fails all 4 tries. A normal
-  restart doesn't retry those pages, but `--retry-failed` does. Nov 9 will still have 110 failed pages, because the mock
-  always fails on pages 2 and 3 at 5 stores. The checks report that gap.
+- **To test stopping and restarting:** stop it at any point (Ctrl+C, or `kill -9`), then run the same command again. It
+  continues where it stopped, and no page is stored twice. Once it's finished, running it again fetches no search pages.
+- **Failed pages are retried automatically.** Each page gets two rounds of 4 tries. If it fails the first for a temporary
+  reason (a server error, timeout, invalid JSON, or a 200 response with no `total`), it gets the second after everything
+  else is done, or on the next start if the crawler is stopped first. With the mock's random errors, one round would
+  lose a whole search in about 4% of full crawls; two rounds make that about 1 in a million.
+- **110 Nov 9 pages will still fail:** the mock always fails on pages 2 and 3 at 5 stores. They stop after 8 tries, so
+  they don't slow down later restarts, and the checks report the gap. `--retry-failed` starts failed and rejected pages
+  again from 0 tries.
 
 **Step 5. Run the checks.** Do this after every crawl: the dashboard uses the results. Keep the mock running, because
 one check fetches 60 pages again and compares them.
@@ -324,3 +324,45 @@ RUN_LIVE_EVALS=1 python -m pytest tests/ask/test_evals_live.py -v --tb=short   #
   proxy, pass the real client address, or everyone shares one limit. Add login before putting it online.
 - **The SQL copy is rebuilt for each query** (about 0.12 s for 36,000 rows). At 40 stores x 150 keywords x 4 crawls a
   day, use a read-only database role limited to equivalent views instead.
+
+## Where I disagreed with the AI's code
+
+The full conversations are in `ai-chat-logs/`.
+
+### Numbers, claims and approach
+
+- **Wrong comparison.** The AI planned to compare the latest day, Nov 14, with the 7 days before it (Nov 7-13). I
+  pointed out that Nov 11-13 were already after the drop, which made the fall look smaller. I suggested using the 7 days
+  before the drop instead. The tiles now compare Nov 14 with Nov 4-10.
+- **A claim the data couldn't support.** The AI's dashboard plan said Brawn "bought both ad slots". We can see which
+  slots a brand held, but not what it paid or how it got them. I had it say "held" instead. The ask-box is also told
+  never to say what a brand bought or spent, and its answer check blocks common spending claims.
+- **Wrong "stable" count.** The page called 22 keyword and city pairs stable, but one was matcha powder in Pune, which
+  had no search results. No results isn't the same as stable, so it now says 21 stable and 1 with no results.
+- **Outage rule.** Before the AI wrote the test for one noisy product (P062), I had it explain its rule so we could
+  agree on it first. It proposed at least 3 days in a row and at least 4 out-of-stock sightings. I chose 2 days instead.
+  In its simulation, that raised false alarms from 0.12 to 0.16 per 14-day crawl, but caught the real outage (P001) a
+  day sooner. Missing a real outage for a day costs more than a rare false alarm. I also had it commit the simulation
+  script, so anyone can check those numbers.
+- **No Playwright (Part 1).** The AI was about to load Zepto in a headless browser to record its API calls. I stopped it
+  before that ran, told it not to use Playwright, and had it keep the existing direct-request code and change only the
+  search and location. The brief also says not to just drive a real browser.
+
+### Code structure and the ask-box
+
+- **Crawler structure (Part 1).** The AI's working crawler was mostly one file, `index.js`, plus separate experiment
+  scripts. I gave it an architecture diagram and had it start again from that. It's now split into a module for each
+  job: session, HTTP client, locations, crawl, parsing and CSV, plus small ones for settings, helpers and commands.
+- **Backend structure (Part 2).** I asked for separate DTO, repository and controller layers in the metrics service. The
+  AI put each layer in one long file; `service.py` alone was 323 lines. I had it turn each layer into a folder of
+  smaller files. The ask-box follows the same structure, with its tools in `services/tools/`.
+- **Frontend structure.** In the AI's first version, components loaded their own data: `App.jsx`, `Losses.jsx` and
+  `TrendChart.jsx` all called the API helper themselves. `Losses.jsx` also had five components in one file. I
+  interrupted it and had it move data loading into custom hooks and context providers, use React Context for shared
+  state, and split the page into smaller components.
+- **Chat memory.** The AI's plan for the ask-box didn't include chat memory. I asked for it when we built the ask-box,
+  so people can ask follow-ups like "and in Pune?". It keeps the last 6 exchanges of the current chat and never saves
+  them to disk. Numbers are looked up again for every question.
+- **Ask-box design.** I wasn't happy with the look of the first chat box or the size of the text. I asked for a better
+  modal with a blurred background, and bigger, bolder text across the app. I also asked for suggested next questions
+  based on the previous one.

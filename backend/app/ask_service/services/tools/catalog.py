@@ -56,7 +56,7 @@ def get_shelf(store, keyword, day) -> Evidence:
         columns=["position", "product id", "product", "brand", "price (rupees)", "in stock", "sponsored"],
         rows=[[r.position, r.product_id, r.title, r.brand, r.price, "yes" if r.in_stock else "no",
                "yes" if r.sponsored else "no"] for r in out.results],
-        notes=s.notes + [_SERP_STATUS.get(out.status, "This search was not measured.")])
+        must_say=s.notes, notes=s.notes + [_SERP_STATUS.get(out.status, "This search was not measured.")])
 
 
 TOOLS = [

@@ -44,6 +44,37 @@ def test_the_shown_answer_is_the_cleaned_text_that_was_checked():
     assert (r.status, r.answer) == ("answered", "We held 30% on Nov 6.")
 
 
+def test_a_duplicate_store_is_always_explained_even_if_the_model_leaves_it_out():
+    """Uses its own world: this file's fixture has no duplicate store."""
+    note = "Alpha Annex (S3) is a duplicate of Alpha (S1), so these are the numbers for S1."
+    look = calls(("get_share", {"keyword": "protein bar", "store": "Alpha Annex"}))
+    try:
+        with build("gaps"):
+            r, _ = ask(look, say("We held 25% on Nov 2."))                  # S1 on Nov 2: 1 of 4 slots = 25%
+            assert (r.status, r.answer) == ("answered", "We held 25% on Nov 2.\n\n" + note)
+            r, _ = ask(look, say("We held 25%. " + note))
+            assert r.answer.count(note) == 1                                # already said: not repeated
+            r, _ = ask(look, look, say("We held 25%."))
+            assert r.answer.count(note) == 1                                # two lookups, one note
+            r, _ = ask(calls(("get_share", {"keyword": "protein bar", "store": "Alpha"})), say("We held 25%."))
+            assert r.answer == "We held 25%."                               # not a duplicate: nothing added
+            r, _ = ask(look, say("We held 99%."), say("We held 98%."))
+            assert r.status == "unverified" and "99" not in r.answer        # a note never rescues a bad answer
+    finally:
+        _rebuild_story()
+
+
+def _rebuild_story():
+    with build("story"):
+        pass
+
+
+def test_required_notes_are_not_sent_twice_to_the_model_or_the_page():
+    from app.ask_service.dtos import Evidence
+    e = Evidence(tool="t", title="x", notes=["n"], must_say=["n"])
+    assert "must_say" not in e.model_dump() and "must_say" not in e.model_dump_json()
+
+
 def test_wrong_number_is_corrected_once_then_shown():
     r, m = ask(calls(("get_share", {})), say("We held 99%."), say(GOOD))
     assert (r.status, r.answer) == ("answered", GOOD)

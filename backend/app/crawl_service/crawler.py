@@ -1,7 +1,7 @@
 """QuickShelf crawler. Resumable and idempotent: kill it any time and run it again.
 
     python -m app.crawl_service.crawler                     # crawl everything not done yet
-    python -m app.crawl_service.crawler --retry-failed      # also re-open failed/rejected jobs
+    python -m app.crawl_service.crawler --retry-failed      # also start failed/rejected pages again from 0 attempts
     python -m app.crawl_service.crawler --start 2026-11-10 --end 2026-11-14
 
 How it stays correct:
@@ -11,7 +11,9 @@ How it stays correct:
   * Client-side rate limit below the server's, plus a global pause when any request gets a 429.
   * Every 200 is validated (validate.classify) before it's trusted: missing `total` = soft failure,
     wrong store/keyword/day/page = rejected, row count must match `total`.
-  * Retries are capped. A page that never succeeds (e.g. persistent 502) ends as 'failed' and the
+  * Pages that fail for a temporary reason (5xx, timeout, soft failure, bad JSON) get a second round of attempts
+    at the end of the run, or on the next start if this run is killed first.
+  * Retries are capped across restarts. A page that never succeeds (e.g. persistent 502) ends as 'failed' and the
     checks step reports it as unmeasured. It is never stored as zero.
 """
 import argparse
@@ -24,7 +26,7 @@ import httpx
 
 from app.config.db import init_db
 from app.crawl_service import repo
-from app.crawl_service.worker import TIMEOUT, Crawler
+from app.crawl_service.worker import MAX_ATTEMPTS, TIMEOUT, Crawler
 
 BASE_URL = os.getenv("QUICKSHELF_URL", "http://127.0.0.1:8765")
 DEFAULT_START, DEFAULT_END = "2026-11-01", "2026-11-14"  # the API has no 'days' endpoint
@@ -71,9 +73,11 @@ async def crawl(client: httpx.AsyncClient, start: str = DEFAULT_START, end: str 
     days = day_range(start, end)
     recovered = repo.recover_and_seed([s["store_id"] for s in stores], [k["keyword"] for k in keywords],
                                       days, retry_failed=retry_failed)
+    reopened = repo.reopen_temporary_failures(days, MAX_ATTEMPTS)   # left over from an earlier run
     jobs = [j for j in repo.pending_jobs() if start <= j[0][2] <= end]
-    print("run %d: %d stores x %d keywords x %d days | %d jobs pending (%d recovered from a killed run) | %s"
-          % (run_id, len(stores), len(keywords), len(days), len(jobs), recovered, repo.counts()))
+    print("run %d: %d stores x %d keywords x %d days | %d jobs pending (%d recovered from a killed run, "
+          "%d failed earlier and being retried) | %s"
+          % (run_id, len(stores), len(keywords), len(days), len(jobs), recovered, reopened, repo.counts()))
     for j in jobs:
         c.queue.put_nowait(j)
 
@@ -82,6 +86,18 @@ async def crawl(client: httpx.AsyncClient, start: str = DEFAULT_START, end: str 
     status = "interrupted"
     try:
         await c.queue.join()
+        # Second round. It can uncover new pages (page 1 worked this time), which get their own, so repeat until
+        # nothing is left. This always ends: every pass uses up attempts, and they're capped.
+        while not c.stopping:
+            again = repo.reopen_temporary_failures(days, MAX_ATTEMPTS)
+            if not again:
+                break
+            print("  retrying %d pages that failed for a temporary reason" % again)
+            c.stats["failed"] -= again      # not final yet: each is counted again if it still fails
+            for j in repo.pending_jobs():
+                if start <= j[0][2] <= end:
+                    c.queue.put_nowait(j)
+            await c.queue.join()
         left = repo.counts()
         unfinished = left.get("pending", 0) + left.get("in_progress", 0)
         status = "interrupted" if (c.stopping or unfinished) else "finished"
@@ -106,7 +122,7 @@ def main():
     ap.add_argument("--end", default=DEFAULT_END)
     ap.add_argument("--workers", type=int, default=6)
     ap.add_argument("--rps", type=float, default=10.0, help="client-side cap, below the server's ~12/s")
-    ap.add_argument("--retry-failed", action="store_true", help="re-open failed/rejected jobs")
+    ap.add_argument("--retry-failed", action="store_true", help="start failed/rejected pages again from 0 attempts")
     a = ap.parse_args()
     try:
         asyncio.run(main_async(a))

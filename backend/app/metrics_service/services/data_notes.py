@@ -30,8 +30,9 @@ def data_notes(verdict: Optional[str], stores_total: int) -> List[D.DataNote]:
                     day, _plural(g["searches_missing"], "search", "searches"), g["stores_missing"], stores_total)))
         if g["stores_partial"]:
             notes.append(D.DataNote(kind="partial", day=g["day"], text=(
-                "%s: at %d of %d stores only the top 8 were collected. Doesn't affect any number here "
-                "(every number uses the top 8)." % (day, g["stores_partial"], stores_total)),
+                "%s: at %d of %d stores only the top 8 were collected. Share numbers aren't affected (they only use "
+                "the top 8). Out-of-stock checks use lower positions too, so an outage around this day could be missed "
+                "or wrong." % (day, g["stores_partial"], stores_total)),
                 short="%s: top 8 only at %d of %d stores" % (day, g["stores_partial"], stores_total)))
     for d in R.duplicate_store_names():
         notes.append(D.DataNote(kind="duplicate", text=(

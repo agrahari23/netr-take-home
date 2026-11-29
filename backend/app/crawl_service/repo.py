@@ -1,11 +1,11 @@
 """All crawler DB writes. Each function is one transaction."""
 from typing import Iterable, List, Optional, Tuple
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.dialects.sqlite import insert
 
 from app.config.db import session_scope
-from app.crawl_service.validate import Verdict, pages_needed
+from app.crawl_service.validate import TEMPORARY_OUTCOMES, Verdict, pages_needed
 from app.models import CrawlJob, CrawlRun, Keyword, RawResponse, SerpResult, Store, utcnow
 
 JobKey = Tuple[str, str, str, int]  # store, keyword, day, page
@@ -65,6 +65,17 @@ def recover_and_seed(stores: Iterable[str], keywords: Iterable[str], days: Itera
         for i in range(0, len(rows), 500):
             s.execute(insert(CrawlJob).values(rows[i:i + 500]).on_conflict_do_nothing())
         return recovered
+
+
+def reopen_temporary_failures(days: Iterable[str], max_attempts: int) -> int:
+    """Put pages that failed for a temporary reason, and still have attempts left, back in the queue.
+    `attempts` is kept, so the total stays capped across restarts. Returns how many were re-opened."""
+    temporary = or_(*[or_(CrawlJob.last_error == o, CrawlJob.last_error.startswith(o + ":"))
+                      for o in sorted(TEMPORARY_OUTCOMES)])
+    with session_scope() as s:
+        return s.execute(update(CrawlJob).where(
+            CrawlJob.status == "failed", CrawlJob.attempts < max_attempts, CrawlJob.day.in_(list(days)), temporary)
+            .values(status="pending").execution_options(synchronize_session=False)).rowcount
 
 
 def pending_jobs() -> List[Tuple[JobKey, int]]:

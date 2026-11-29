@@ -61,10 +61,12 @@ def test_rows_are_capped_and_flagged():
     assert not R.run_select("SELECT * FROM stores", max_rows=3).truncated    # exactly 3 stores
 
 
-def test_partial_note_is_true_for_sql_not_the_page_wording():
-    """The page says partial searches don't affect any number (top 8 only). SQL can count positions 9+, so here
-    that would be false."""
+def test_partial_note_says_what_it_means_for_each_tool():
+    """A partial search can't change a share (top 8 only), but it can change anything that uses positions 9+."""
     from app.ask_service.services.tools import data_tools
     notes = " ".join(data_tools()["run_sql"].invoke({"query": "SELECT COUNT(*) FROM shelf"}).notes)
     assert "counts that include them are too low" in notes
-    assert "Doesn't affect any number" not in notes
+    assert "doesn't affect" not in notes.lower()
+    share = " ".join(data_tools()["get_share"].invoke({"keyword": "protein bar"}).notes)
+    assert "doesn't affect shares" in share and "too low" not in share
+    assert "could be wrong" in " ".join(data_tools()["get_outages"].invoke({}).notes)

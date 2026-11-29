@@ -62,7 +62,7 @@ def get_share(keyword=None, city=None, store=None, start=None, end=None) -> Evid
         tool="get_share", title=METRIC_NAME, scope="%s, %s" % (s.place, sc.window_label(w)),
         columns=["brand"] + SHARE_COLUMNS + ["measured"],
         rows=[[b] + share_cells(x) + [measured_cell(x)] for b, x in shares],
-        notes=s.notes + sc.gap_notes(w.start, w.end))
+        must_say=s.notes, notes=s.notes + sc.gap_notes(w.start, w.end))
 
 
 def compare_periods(keyword=None, city=None, store=None, current_start=None, current_end=None,
@@ -77,7 +77,7 @@ def compare_periods(keyword=None, city=None, store=None, current_start=None, cur
         + ["sustained change since"],
         rows=[[r.brand] + share_cells(r.current) + share_cells(r.baseline) + change_cells(r.delta)
               + [nice_day(r.since) if r.since else "none detected"] for r in out.brands],
-        notes=s.notes + sc.gap_notes(min(cur.start, base.start), cur.end))
+        must_say=s.notes, notes=s.notes + sc.gap_notes(min(cur.start, base.start), cur.end))
 
 
 def get_breakdown(by, brand=None, keyword=None, city=None, store=None, current_start=None, current_end=None,
@@ -95,7 +95,7 @@ def get_breakdown(by, brand=None, keyword=None, city=None, store=None, current_s
         rows=[["%s (%s)" % (r.label, r.group) if r.label else r.group] + share_cells(r.current)
               + share_cells(r.baseline) + change_cells(r.delta)
               + [nice_day(r.since) if r.since else "none detected", r.top_gainer or "none"] for r in out.rows],
-        notes=s.notes + sc.gap_notes(min(cur.start, base.start), cur.end))
+        must_say=s.notes, notes=s.notes + sc.gap_notes(min(cur.start, base.start), cur.end))
 
 
 def get_daily_trend(brand=None, keyword=None, city=None, store=None, start=None, end=None) -> Evidence:
@@ -107,7 +107,7 @@ def get_daily_trend(brand=None, keyword=None, city=None, store=None, start=None,
         tool="get_daily_trend", title="%s daily share" % b, scope="%s, %s" % (s.place, sc.window_label(w)),
         columns=["day"] + SHARE_COLUMNS + ["measured"],
         rows=[[nice_day(p.day)] + share_cells(p.share) + [measured_cell(p.share)] for p in out.points],
-        notes=s.notes + sc.gap_notes(w.start, w.end))
+        must_say=s.notes, notes=s.notes + sc.gap_notes(w.start, w.end))
 
 
 def get_losses() -> Evidence:

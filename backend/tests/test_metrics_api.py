@@ -200,7 +200,7 @@ def test_store_mismatch_response_is_rejected_and_in_no_metric(api):
     """F asked for S2 but the platform answered with S9's shelf (brand 'Ghost'). It must be
     rejected: no rows stored, the search counts as not measured, and 'Ghost' appears nowhere."""
     fake = api["fake"]
-    # The crawler retried it (it could be transient), then gave up: MAX_ATTEMPTS = 4 calls.
+    # The crawler retried it (it could be transient), then gave up: 1 round = 4 calls. Bad data gets no second round.
     assert fake.attempts(("S2", "oats", D1, 1)) == 4
 
     serp = get(api, "/api/serp", store_id="S2", keyword="oats", day=D1)
@@ -323,8 +323,9 @@ def test_data_notes_are_plain_words(api):
         # Day 1: F (S2 oats) was rejected -> 1 store, 1 search not measured.
         ("missing", "Nov 1: at 1 of 3 stores, 1 search wasn't measured. It's left out of every number, not counted as zero."),
         # Day 2: J (S2 protein bar) is page-1 only.
-        ("partial", "Nov 2: at 1 of 3 stores only the top 8 were collected. Doesn't affect any number here "
-                    "(every number uses the top 8)."),
+        ("partial", "Nov 2: at 1 of 3 stores only the top 8 were collected. Share numbers aren't affected (they only "
+                    "use the top 8). Out-of-stock checks use lower positions too, so an outage around this day could "
+                    "be missed or wrong."),
         ("duplicate", "Alpha Annex (S3) shows exactly the same results as Alpha (S1), so it's the same store: counted once."),
         ("not_available", "Not available from the platform: units in stock (only in/out), sales and ad spend."),
     ]

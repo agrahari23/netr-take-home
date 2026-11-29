@@ -9,7 +9,12 @@ from app.crawl_service import repo
 from app.crawl_service import validate as V
 from app.crawl_service.rate_limit import RateLimiter, backoff, retry_after
 
-MAX_ATTEMPTS = 4          # non-429 attempts per job per run
+# 429s don't count as attempts. Each page gets 2 rounds of 4: the second comes after everything else is done (or on
+# the next start, if we're killed first), so a bad patch has time to pass. With the mock's ~6.9% random failures, one
+# round loses a whole search in about 4% of full crawls; two rounds make that about 1 in a million. A page that always
+# fails costs at most 8 requests, however often we restart.
+ATTEMPTS_PER_ROUND = 4
+MAX_ATTEMPTS = 2 * ATTEMPTS_PER_ROUND   # in total, across runs; --retry-failed starts again from 0
 MAX_RATE_LIMITED = 30     # 429s tolerated per job before we leave it for the next run
 REFERENCE_ATTEMPTS = 10
 TIMEOUT = httpx.Timeout(connect=3.0, read=12.0, write=5.0, pool=30.0)  # read > the 8s slow store
@@ -56,6 +61,8 @@ class Crawler:
         params = {"store": store, "keyword": kw, "day": day, "page": page}
         repo.claim(k, self.run_id)
         attempt, limited = attempts_so_far, 0
+        round_start = attempt - attempt % ATTEMPTS_PER_ROUND
+        round_end = min(round_start + ATTEMPTS_PER_ROUND, MAX_ATTEMPTS)
         last_http, v = None, None
         while not self.stopping:
             r, ms = await self.get("/v1/search", params)
@@ -80,10 +87,10 @@ class Crawler:
                 return
 
             repo.log_attempt(k, self.run_id, attempt, http, v.outcome, ms, body)
-            if v.outcome not in V.RETRYABLE or attempt >= MAX_ATTEMPTS:
+            if v.outcome not in V.RETRYABLE or attempt >= round_end:
                 break
             self.stats["retries"] += 1
-            await asyncio.sleep(backoff(attempt))
+            await asyncio.sleep(backoff(attempt - round_start))   # each round starts with short waits
 
         if v is None or (self.stopping and not v.accepted) or v.outcome == V.RATE_LIMITED:
             # Interrupted, or throttled out: not a verdict on the page. Leave it for the next run.

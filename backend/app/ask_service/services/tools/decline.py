@@ -25,9 +25,18 @@ _TEXT = {
 }
 
 
+# A live model declined a poem as 'greeting', and ad spend "last week" as 'outside_dates'.
+_WHEN = (
+    "Choose by WHAT is asked for, before when. units_in_stock, sales and ad_spend (what anyone spent, paid, bid or "
+    "budgeted) come first, whatever dates are mentioned: we never have them for any date. off_topic: any request "
+    "that isn't about this data, such as a poem, a joke, code or general knowledge. greeting: ONLY a greeting or "
+    "thanks, with no request. future: predictions. outside_dates: ONLY if we do track what they asked for, but not "
+    "for those dates. not_tracked: a keyword, store, city or brand we don't track. unclear: none of these fit.")
+
+
 class DeclineArgs(BaseModel):
     reason: Literal["units_in_stock", "sales", "ad_spend", "future", "outside_dates", "not_tracked", "unclear",
-                    "greeting", "off_topic"] = Field(description="the closest reason")
+                    "greeting", "off_topic"] = Field(description=_WHEN)
 
 
 def decline_text(reason: str) -> str:

@@ -25,6 +25,8 @@ TIMEOUT = "timeout"            # also connection errors
 RETRYABLE = {SOFT_EMPTY, ECHO_MISMATCH, SHORT_PAGE, BAD_ROWS, BAD_JSON, RATE_LIMITED, HTTP_5XX, TIMEOUT}
 # Bad *data* ends as 'rejected'; failure to *get* data ends as 'failed'.
 REJECT_OUTCOMES = {ECHO_MISMATCH, BAD_ROWS, SHORT_PAGE}
+# 'Couldn't get it this time': a page that failed with one of these is worth a second round later.
+TEMPORARY_OUTCOMES = RETRYABLE - REJECT_OUTCOMES - {RATE_LIMITED}
 
 _ROW_FIELDS = {"position": int, "product_id": str, "brand": str, "in_stock": bool, "sponsored": bool}
 

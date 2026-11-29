@@ -64,6 +64,13 @@ def _run_tool(tools: Dict[str, StructuredTool], call: dict) -> Tuple[str, Option
     return ev.model_dump_json(exclude={"tool", "sql"}, exclude_defaults=True), ev
 
 
+def _with_required_notes(answer: str, evidence: List[Evidence]) -> str:
+    """Add what the reader must know, word for word, e.g. that they asked about a duplicate store. A live model gave
+    the right number but left that out. Notes come from our code, so they need no check."""
+    missing = [n for n in dict.fromkeys(n for e in evidence for n in e.must_say) if n not in answer]
+    return "\n\n".join([answer] + missing)
+
+
 def _reply(model: ChatModel, messages, offered, choice: str, deadline: float, clock, sleep) -> AIMessage:
     """One model step. Waits out a usage limit if that fits before the deadline; retries an outage once.
     Waiting isn't a step: the model hasn't had its turn yet."""
@@ -139,7 +146,7 @@ def run_agent(model: ChatModel, question: str, history: List[Turn],
         draft = plain_text(reply.content) if isinstance(reply.content, str) else ""
         problems = check_answer(draft, evidence, (days[0], days[-1]))
         if not problems:
-            return Result("answered", draft, evidence, tuple(lookups))
+            return Result("answered", _with_required_notes(draft, evidence), evidence, tuple(lookups))
         log.warning("draft failed the answer check: %s", problems)
         if corrected:
             break

@@ -1,14 +1,15 @@
 """Crawler behaviour against a fake QuickShelf (no network, no real sleeps).
 
 Fixture: one store (S1), one keyword (protein bar), one day, 10 results -> page 1 (8 rows) + page 2 (2 rows).
-So a clean crawl makes exactly 2 search calls. MAX_ATTEMPTS = 4 non-429 attempts per page.
+So a clean crawl makes exactly 2 search calls. A page gets 2 rounds of 4 non-429 attempts = 8 in total
+(ATTEMPTS_PER_ROUND, MAX_ATTEMPTS), then it's 'failed' until someone asks with retry_failed.
 """
 import httpx
 import pytest
 from sqlalchemy import func, select
 
 from app.config.db import session_scope
-from app.crawl_service.worker import MAX_ATTEMPTS
+from app.crawl_service.worker import ATTEMPTS_PER_ROUND, MAX_ATTEMPTS
 from app.models import CrawlJob, CrawlRun, RawResponse, SerpResult
 from tests.conftest import run_crawl
 from tests.fake_quickshelf import FakeQuickShelf, row
@@ -85,8 +86,8 @@ def test_soft_failure_that_never_recovers_ends_failed_not_empty(db, fast_retries
 # ----------------------------------------------------------------------------- rate limiting
 
 def test_429_does_not_count_as_an_attempt(db, fast_retries):
-    """5 x 429, then 3 x 500, then OK. If 429s counted, the job would hit MAX_ATTEMPTS (4) and fail.
-    Counted attempts = 3 (500s) + 1 (ok) = 4 = MAX_ATTEMPTS -> still succeeds."""
+    """5 x 429, then 3 x 500, then OK. Counted attempts = 3 (500s) + 1 (ok) = 4, all in the first round.
+    If 429s counted, it would be 5 + 3 + 1 = 9."""
     f = fake()
     f.script(P1, [FakeQuickShelf.rate_limited()] * 5 + [FakeQuickShelf.status(500)] * 3)
     r = run_crawl(f, DAY, DAY)
@@ -110,13 +111,14 @@ def test_400_is_not_retried(db, fast_retries):
 
 
 def test_persistent_502_gives_up_after_max_attempts_and_keeps_page1(db, fast_retries):
-    """The '502 on pages 2-3' pattern: retry up to MAX_ATTEMPTS, then mark failed; page 1 is kept."""
+    """The '502 on pages 2-3' pattern: 2 rounds x 4 = 8 attempts, then mark failed; page 1 is kept."""
     f = fake()
     f.always(P2, FakeQuickShelf.status(502))
     r = run_crawl(f, DAY, DAY)
     assert r["status"] == "finished"                      # finished = nothing left to try, not 'all succeeded'
-    assert f.attempts(P2) == MAX_ATTEMPTS
+    assert f.attempts(P2) == MAX_ATTEMPTS == 8
     assert job(P1)["status"] == "done" and job(P2)["status"] == "failed"
+    assert (r["stats"]["done"], r["stats"]["failed"]) == (1, 1)   # one page failed, not one per round
     assert stored_positions() == list(range(1, 9))        # first screen intact
 
 
@@ -184,12 +186,108 @@ def test_resume_after_kill_refetches_in_flight_page_without_duplicating(db, fast
         assert s.get(CrawlRun, 1).status == "interrupted"  # the dead run is closed honestly
 
 
+# ----------------------------------------------------------------------------- second round
+
+def test_a_page_that_fails_four_times_is_retried_at_the_end_of_the_same_run(db, fast_retries):
+    """Seen for real: 4 soft failures in a row lost a whole search (24 rows), and restarting never got it back."""
+    f = fake()
+    f.script(P1, [FakeQuickShelf.soft_empty] * ATTEMPTS_PER_ROUND)
+    r = run_crawl(f, DAY, DAY)
+    # Round 1: 4 soft failures. Round 2: the 5th call works, and only then is page 2 known about.
+    assert f.calls == [P1] * 5 + [P2]
+    assert job(P1)["status"] == "done" and job(P1)["attempts"] == 5
+    assert stored_positions() == list(range(1, 11))
+    assert r["status"] == "finished"
+    assert (r["stats"]["done"], r["stats"]["failed"]) == (2, 0)
+
+
+def test_a_page_found_in_the_second_round_gets_its_own_second_round(db, fast_retries):
+    f = fake()
+    f.script(P1, [FakeQuickShelf.status(500)] * 4)
+    f.script(P2, [FakeQuickShelf.status(500)] * 4)
+    run_crawl(f, DAY, DAY)
+    assert (f.attempts(P1), f.attempts(P2)) == (5, 5)
+    assert stored_positions() == list(range(1, 11))
+
+
+def _set_job(key, **values):
+    with session_scope() as s:
+        j = s.get(CrawlJob, key)
+        for k, v in values.items():
+            setattr(j, k, v)
+
+
+@pytest.mark.parametrize("error", ["soft_empty: total missing/invalid", "http_5xx: http 502", "timeout", "bad_json"])
+def test_restart_retries_a_temporary_failure_left_after_the_first_round(db, fast_retries, error):
+    """Killed after round 1, before round 2 (also how a database from the older crawler looks)."""
+    f = fake()
+    run_crawl(f, DAY, DAY)
+    _set_job(P2, status="failed", attempts=4, last_error=error)
+    run_crawl(f, DAY, DAY)
+    assert f.attempts(P2) == 2 and f.attempts(P1) == 1      # P2 fetched once more; the finished page isn't
+    assert job(P2)["status"] == "done" and job(P2)["attempts"] == 5
+    assert _row_count() == 10
+
+
+def test_kill_during_the_second_round_keeps_the_limit(db, fast_retries):
+    f = fake()
+    run_crawl(f, DAY, DAY)
+    _set_job(P2, status="in_progress", attempts=4)          # kill -9 in round 2
+    f.always(P2, FakeQuickShelf.status(502))
+    run_crawl(f, DAY, DAY)
+    assert f.attempts(P2) == 1 + 4                          # 1 from the first crawl + round 2 only
+    assert job(P2)["status"] == "failed" and job(P2)["attempts"] == 8
+
+
+def test_restarts_do_not_retry_a_page_forever(db, fast_retries):
+    f = fake()
+    f.always(P2, FakeQuickShelf.status(502))
+    for _ in range(3):
+        run_crawl(f, DAY, DAY)
+    assert f.attempts(P2) == 8 and f.attempts(P1) == 1
+
+
+@pytest.mark.parametrize("values", [
+    {"status": "failed", "attempts": 1, "last_error": "http_4xx: http 400"},             # our request is wrong
+    {"status": "rejected", "attempts": 4, "last_error": "echo_mismatch: store_id S9"},   # bad data, not a hiccup
+])
+def test_restart_does_not_retry_permanent_failures(db, fast_retries, values):
+    f = fake()
+    run_crawl(f, DAY, DAY)
+    _set_job(P2, **values)
+    run_crawl(f, DAY, DAY)
+    assert f.attempts(P2) == 1 and job(P2)["status"] == values["status"]
+
+
+def test_restart_only_retries_the_days_it_was_asked_for(db, fast_retries):
+    f = fake()
+    run_crawl(f, DAY, DAY)
+    _set_job(P2, status="failed", attempts=4, last_error="http_5xx: http 500")
+    f.serps[("S1", "protein bar", "2026-11-02")] = SERP
+    run_crawl(f, "2026-11-02", "2026-11-02")
+    assert f.attempts(P2) == 1 and job(P2)["status"] == "failed"
+
+
+def test_second_round_starts_with_short_waits_again(db, monkeypatch):
+    """Waits double with each attempt. Carrying on from attempt 5 would wait 8s each time: 110 always-failing pages
+    x 3 waits x 8s / 6 workers = 440s added to every full crawl."""
+    import app.crawl_service.worker as W
+    waits = []
+    monkeypatch.setattr(W, "backoff", lambda n: waits.append(n) or 0)
+    f = fake()
+    f.always(P2, FakeQuickShelf.status(502))
+    run_crawl(f, DAY, DAY)
+    assert waits == [1, 2, 3, 1, 2, 3]                      # no wait after a round's last attempt
+
+
 def test_retry_failed_reopens_only_failed_pages(db, fast_retries):
     f = fake()
     f.always(P2, FakeQuickShelf.status(502))
     run_crawl(f, DAY, DAY)
     assert job(P2)["status"] == "failed"
     del f.forever[P2]                                     # the outage is over
+    run_crawl(f, DAY, DAY)
+    assert job(P2)["status"] == "failed"                  # out of attempts, so a plain restart leaves it
     run_crawl(f, DAY, DAY, retry_failed=True)
     assert job(P2)["status"] == "done"
     assert f.attempts(P1) == 1                            # page 1 was never re-fetched
