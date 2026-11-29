@@ -4,10 +4,10 @@ import { lossKey } from '../../lib/keys'
 import { BeforeSince, Gainer, Since, StockCell } from './cells'
 import { StoreDetail } from './StoreDetail'
 
-/** Phone layout (below md): one card per loss, same content as the table. */
+/** Phone and tablet layout (below xl): one card per loss, same content as the table. */
 export function LossCards({ rows, day, selectedKey, onSelect, expandedKey, onToggle }) {
   return (
-    <div className="space-y-3 md:hidden">
+    <div className="space-y-3 xl:hidden">
       {rows.map((l) => {
         const k = lossKey(l)
         return (
@@ -22,7 +22,7 @@ export function LossCards({ rows, day, selectedKey, onSelect, expandedKey, onTog
             </div>
             <p className="mt-1 text-sm"><Delta value={l.delta.total} /> <Since day={l.since} /></p>
             <DeltaSplit delta={l.delta} className="block text-xs" />
-            <div className="mt-2 grid grid-cols-2 gap-2 text-sm">
+            <div className="mt-2 grid gap-2 text-sm sm:grid-cols-2">
               <div><p className="text-xs text-ink-2">Stock</p><StockCell hits={l.stock} /></div>
               <div><p className="text-xs text-ink-2">Who gained</p><Gainer gainer={l.gainer} /></div>
             </div>

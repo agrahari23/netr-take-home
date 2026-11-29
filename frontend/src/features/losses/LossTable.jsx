@@ -6,10 +6,10 @@ import { StoreDetail } from './StoreDetail'
 
 const COLUMNS = ['Keyword · city', 'Searches/mo', 'Before → since', 'Change', 'Stock', 'Who gained', '']
 
-/** Desktop layout (md and up). Row click selects it for the chart; "stores" expands per-store detail. */
+/** Desktop layout (xl and up: seven columns need the room). Row click selects it for the chart; "stores" expands per-store detail. */
 export function LossTable({ rows, day, selectedKey, onSelect, expandedKey, onToggle }) {
   return (
-    <table className="hidden w-full text-sm md:table">
+    <table className="hidden w-full text-sm xl:table">
       <thead>
         <tr className="border-b border-line text-left text-xs uppercase tracking-wide text-ink-2">
           {COLUMNS.map((c, i) => <th key={c || i} className={`py-2 pr-3 font-medium ${i === 1 ? 'text-right' : ''}`}>{c}</th>)}
@@ -22,8 +22,8 @@ export function LossTable({ rows, day, selectedKey, onSelect, expandedKey, onTog
             <Fragment key={k}>
               <tr onClick={() => onSelect(k)} aria-selected={selectedKey === k}
                   className={`cursor-pointer border-b border-line align-top hover:bg-wash ${selectedKey === k ? 'bg-wash' : ''}`}>
-                <td className="py-2.5 pr-3 font-semibold">{cap(l.keyword)} · {l.city}
-                  <span className="block text-xs font-normal"><Since day={l.since} /></span></td>
+                <td className="py-2.5 pr-3 font-semibold whitespace-nowrap">{cap(l.keyword)}
+                  <span className="block text-xs font-normal">{l.city} · <Since day={l.since} /></span></td>
                 <td className="py-2.5 pr-3 text-right tnum">{compact(l.monthly_searches)}</td>
                 <td className="py-2.5 pr-3"><BeforeSince before={l.before} since={l.since_share} beforeWindow={l.before_window} sinceWindow={l.since_window} /></td>
                 <td className="py-2.5 pr-3"><Change delta={l.delta} /></td>

@@ -34,12 +34,30 @@
   --color-up: var(--up);
   --color-warn: var(--warn);
   --color-warn-fill: var(--warn-fill);
+  /* One step heavier than Tailwind's defaults (400 / 500 / 600), so every font-* class follows. */
+  --font-weight-normal: 500;
+  --font-weight-medium: 600;
+  --font-weight-semibold: 700;
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
-/* Base size 17px (Tailwind sizes are rem, so text, spacing and radii all scale together). */
-html { font-size: 106.25%; }
+/* Base size 19px (Tailwind sizes are rem, so text, spacing and radii all scale together).
+   Chart labels are SVG and set their own size in TrendLines.jsx. */
+html {
+  font-size: 118.75%;
+  scrollbar-gutter: stable;   /* no sideways jump when a modal hides the scrollbar */
+}
 html, body { background: var(--plane); color: var(--ink); }
+body { font-weight: var(--font-weight-normal); }
 body { -webkit-font-smoothing: antialiased; }
 .tnum { font-variant-numeric: tabular-nums; }
 .hatch { background-image: var(--hatch); }
+
+/* Ask-box modal: a quick fade and rise. No movement for people who ask for less. */
+@keyframes ask-fade { from { opacity: 0; } }
+@keyframes ask-rise { from { opacity: 0; transform: translateY(16px) scale(0.985); } }
+.ask-backdrop { animation: ask-fade 180ms ease-out; }
+.ask-modal { animation: ask-rise 220ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+@media (prefers-reduced-motion: reduce) {
+  .ask-backdrop, .ask-modal { animation: none; }
+}

@@ -9,7 +9,10 @@ export function BeforeSince({ before, since, beforeWindow, sinceWindow }) {
         <ShareValue value={before.total} format={pct} /> → <ShareValue value={since.total} format={pct} />
       </span>
       {beforeWindow && sinceWindow && (
-        <span className="block text-xs text-ink-2">{windowText(beforeWindow)} avg → {windowText(sinceWindow)} avg</span>
+        <span className="block text-xs text-ink-2">
+          <span className="whitespace-nowrap">{windowText(beforeWindow)} avg</span>{' '}
+          <span className="whitespace-nowrap">→ {windowText(sinceWindow)} avg</span>
+        </span>
       )}
     </span>
   )
@@ -43,9 +46,9 @@ export function Gainer({ gainer }) {
 export function StockCell({ hits }) {
   if (!hits.length) return <span className="text-ink-2">in stock</span>
   const stores = new Set(hits.map((h) => h.store_id)).size
-  return <Badge kind="stock" caps={false}>Out at {stores} store{stores > 1 ? 's' : ''}</Badge>
+  return <Badge kind="stock" caps={false} className="whitespace-nowrap">Out at {stores} store{stores > 1 ? 's' : ''}</Badge>
 }
 
 export function Since({ day }) {
-  return <span className="text-ink-2">since {shortDay(day)}</span>
+  return <span className="whitespace-nowrap text-ink-2">since {shortDay(day)}</span>
 }

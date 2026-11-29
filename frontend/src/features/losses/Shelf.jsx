@@ -22,7 +22,7 @@ export function Shelf({ storeId, storeName, keyword, day, onClose }) {
             <li key={r.position} className={`flex gap-2 ${r.brand === meta.brand ? 'font-semibold' : 'text-ink-2'}`}>
               <span className="w-5 shrink-0 text-right tnum">{r.position}</span>
               <span className="min-w-0 flex-1 truncate">{r.title}</span>
-              {r.sponsored && <span className="shrink-0 rounded border border-axis px-1 text-[10px] uppercase">ad</span>}
+              {r.sponsored && <span className="shrink-0 rounded border border-axis px-1 text-xs uppercase">ad</span>}
               {!r.in_stock && <span className="shrink-0 text-down">⊘ out</span>}
             </li>
           ))}

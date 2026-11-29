@@ -5,9 +5,10 @@ import { pct, windowText } from '../../lib/format'
 function BrandBar({ row, max, ours }) {
   const width = ((row.current.total ?? 0) / max) * 100
   return (
-    <li className="grid grid-cols-[5.5rem_1fr_3rem_4.5rem] items-center gap-2 text-sm">
+    <li className="grid grid-cols-[1fr_auto_4.5rem] items-center gap-x-2 gap-y-1 text-sm sm:grid-cols-[6rem_1fr_3rem_4.5rem]">
       <span className={ours ? 'font-semibold' : ''}>{row.brand}</span>
-      <span className="h-3 rounded-r" aria-hidden="true"
+      {/* Phones: the bar gets its own full-width line, or there would be no room to compare lengths. */}
+      <span className="order-last col-span-3 h-3 rounded-r sm:order-none sm:col-span-1" aria-hidden="true"
             style={{ width: `${width}%`, background: ours ? 'var(--ink)' : 'var(--series-2)' }} />
       <span className="text-right tnum"><ShareValue value={row.current.total} format={pct} /></span>
       {/* Only our own change is coloured; a competitor's change is neutral. */}

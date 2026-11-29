@@ -67,7 +67,7 @@ function OutOfStockTile() {
 /** 2. Three numbers, all for the latest day, all compared against the same baseline. */
 export function Tiles() {
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
       <ShareTile />
       <SellableTile />
       <OutOfStockTile />
