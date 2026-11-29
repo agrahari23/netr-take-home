@@ -89,7 +89,8 @@ source venv/bin/activate
 python quickshelf_mock.py       # http://127.0.0.1:8765
 ```
 
-**Step 4. Crawl,** in a second terminal. A full crawl takes several minutes.
+**Step 4. Crawl,** in a second terminal. In my test, the full crawl took about 12 minutes
+and the retry about 1 more.
 
 ```bash
 cd backend
