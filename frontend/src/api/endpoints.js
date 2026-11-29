@@ -1,5 +1,6 @@
 // One function per backend route. Components and hooks depend on these, never on fetch/URLs.
-import { getJson } from './client'
+import { parseAskReply } from './askReply'
+import { getJson, postJson } from './client'
 
 export const fetchMeta = (opts) => getJson('/api/meta', {}, opts)
 export const fetchSummary = (opts) => getJson('/api/summary', {}, opts)
@@ -20,3 +21,10 @@ export const fetchTrend = ({ brand, keyword, city, storeId } = {}, opts) =>
 /** The exact ranked list one shopper saw. */
 export const fetchSerp = ({ storeId, keyword, day }, opts) =>
   getJson('/api/serp', { store_id: storeId, keyword, day }, opts)
+
+/** Ask a question in plain English. Pass the sessionId from the last answer to continue that chat. */
+export const askQuestion = async ({ question, sessionId }, opts) =>
+  parseAskReply(await postJson('/api/ask', { question, session_id: sessionId }, opts))
+
+/** Make the server forget a chat. */
+export const resetChat = (sessionId, opts) => postJson('/api/ask/reset', { session_id: sessionId }, opts)
