@@ -1,10 +1,13 @@
-fastapi
-uvicorn
-pydantic
-sqlalchemy
-httpx
-requests
-langchain 
-langchain-groq
-python-dotenv
-pytest
+# Exact versions: the ones this was built, tested and run with. Works on Python 3.10+ (tested on 3.12 and 3.14).
+fastapi==0.128.8
+uvicorn==0.39.0
+pydantic==2.13.5
+sqlalchemy==2.0.58
+httpx==0.28.1
+requests==2.32.5
+langchain==0.3.30
+langchain-core==0.3.86
+langchain-groq==0.3.8
+groq==0.37.1
+python-dotenv==1.2.1
+pytest==8.4.2

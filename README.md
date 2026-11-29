@@ -325,6 +325,80 @@ RUN_LIVE_EVALS=1 python -m pytest tests/ask/test_evals_live.py -v --tb=short   #
 - **The SQL copy is rebuilt for each query** (about 0.12 s for 36,000 rows). At 40 stores x 150 keywords x 4 crawls a
   day, use a read-only database role limited to equivalent views instead.
 
+## Main choices and why
+
+- **SQLite for both the data and the crawl queue.** A page's rows and its "done" mark are saved in one transaction, so a
+  forced stop can't lose or duplicate a saved page. There's no extra service to set up, and it's fast enough for this
+  much data. It only suits one machine (see the scaling plan).
+- **Don't trust a 200 response on its own.** Each page is checked before it's saved. An empty response with no `total`
+  is a failure to retry; `total: 0` means there really are no results. Later pages come from `total`, not `has_next`.
+- **Never show missing data as zero.** "Not measured", "no results" and a real 0% are kept separate all the way to the
+  page and the ask-box. Checks run before anything is shown. If they fail, the page and ask-box hide their numbers.
+- **Duplicate stores are found from the data,** not hard-coded: two stores count as one if their first page matches in
+  at least 98% of 20 or more shared searches.
+- **One main number: first-screen share (top 8), weighted by search volume.** It's always split into organic and
+  sponsored, so earned and paid visibility aren't mixed.
+- **One message first on the page:** the biggest problem, since when, who gained and our stock. If nothing is wrong, it
+  says so. When there's a drop, the tiles compare with the days before it.
+- **The page and ask-box use the same calculations.** The model chooses what to look up, but our code calculates the
+  shares. Figures in each answer are checked against that data. AI-written SQL only runs on a safe copy (see
+  [Ask-box](#ask-box)).
+- **Tests use numbers worked out by hand,** with data loaded through the real crawler and checks. A test that copies the
+  code's own output can't catch a wrong formula.
+
+## What I left out
+
+- **Login and user accounts.** It's a local demo for one brand. It needs a login before it goes online.
+- **Scheduled crawls and alerts.** You start the crawler and checks yourself.
+- **More than one crawl a day.** The data has one result per store, keyword and day (see the scaling plan).
+- **Saved chat history.** This app only keeps chats in memory. Questions are still sent to the AI provider.
+- **Checking which brand a number belongs to.** The answer check can't do this yet. "Data used" is shown under each
+  answer, and the evals look for this mistake. It's what I'd improve next in the ask-box.
+- **Automated frontend tests.** Most of the testing is on the crawler, metrics and ask-box, where a mistake gives a
+  wrong number.
+- **Causes, sales, ad spend and units in stock.** The data doesn't include them, so the page doesn't guess. It shows
+  what happened at the same time, not what caused it.
+- **Testing the OpenAI option.** The code is there, but the ask-box has only been run on Groq.
+
+## Scaling to 40 stores x 150 keywords x 4 crawls a day
+
+I've taken this as 4 crawls spread across each day, every day. Figures for the larger size are estimates and haven't
+been load-tested:
+
+| | Now | At that scale |
+|---|---|---|
+| Searches | 144 a day (2,016 in total) | 6,000 per crawl, **24,000 a day** |
+| Pages, before retries (up to 3 per search) | about 5,700 in total | up to 18,000 per crawl, **72,000 a day** |
+| Time at 10 requests a second | 11.6 minutes measured, before the second retry round was added | **at least 30 minutes per crawl** |
+| Storage, at about 10 KB per search | 20 MB | **about 240 MB a day**, or 7 GB a month |
+
+In the order I'd do it:
+
+1. **Give every crawl its own time slot.** Data is saved by day, so a second crawl that day would skip the pages already
+   done. I'd add a slot to the key of every table that stores a search or page, then decide how the 4 slots make up a
+   daily number. **The outage rule needs testing again:** with about 4 times as many sightings, "at least 4" is much
+   easier to reach. Sightings a few hours apart may not be independent either.
+2. **Get page 1 of every search first.** The main number only needs the top 8, so it could be ready after 6,000
+   successful pages (10 minutes at best). The crawler already starts each run this way. I'd also set a deadline for each
+   crawl, so a late one can't run into the next. Anything unfinished would be marked "not measured".
+3. **Move the data and queue to Postgres, and run several crawlers.** SQLite only allows one writer at a time. Each
+   crawler would claim pages with `FOR UPDATE SKIP LOCKED` and hold them for a limited time, so another can take over if
+   it stops. They'd share **one rate limit per platform**; otherwise, more crawlers would just mean more 429s. Each
+   store would also get its own limit, so a slow one can't hold up the others.
+4. **Stop retrying something that's clearly down.** If a store keeps returning 502, pause it and try one request later,
+   instead of using up every page's 8 tries.
+5. **Schedule it and watch it.** Run crawl, then checks, then publish, with no overlapping crawls. Only publish data that
+   passes the checks. If a crawl fails, keep showing the last good one with its time. Send alerts for late crawls, low
+   coverage, more errors or soft failures, and changes to the response format. Before each crawl, test a few searches.
+6. **Calculate the daily numbers after each crawl.** The API now works them out from the stored rows on each request. 14
+   days would be 336,000 searches, about 170 times as many. I'd save the totals by brand, keyword, store and slot, and
+   split the large tables by day.
+7. **Keep less raw data.** Move raw responses to compressed files in object storage. Keep them for about 30 days, and
+   failed ones for longer; keep the clean rows and daily totals.
+8. **Make the ask-box ready for more people.** Add a login, move chat memory and rate limits to Redis, get a higher AI
+   limit, and run the live evals whenever the model or prompt changes. AI-written SQL would use a read-only database
+   account that can only see the trusted data, with a time limit, instead of copying the data for each question.
+
 ## Where I disagreed with the AI's code
 
 The full conversations are in `ai-chat-logs/`.
